@@ -11,7 +11,7 @@ def llm_investment_executor_node(state: State):
        LLM node that:
        1. Picks best stock using fetch_best_stock_tool
        2. Asks human confirmation
-       3. If confirmed, calls buy_stock_tool
+       3. On approval, the deterministic buy_stock_tool_node places the order
        """
 
     print("\n")
@@ -20,7 +20,12 @@ def llm_investment_executor_node(state: State):
     print("------------------------------------")
 
 
-    tools = [fetch_best_stock_tool, buy_stock_tool]
+    # The LLM proposes only: it is NOT given buy_stock_tool. The actual order is
+    # placed by the deterministic, human-approved buy_stock_tool_node below, which
+    # sizes the quantity from the portfolio. Binding the live buy tool to the model
+    # would let it choose the quantity (and, via stock_buy's market_open flag,
+    # bypass the market-closed guard) directly from a tool call.
+    tools = [fetch_best_stock_tool]
     llm_with_tools = llm_client.bind_tools(tools)
 
     # Get portfolio equity allocation
@@ -33,7 +38,8 @@ def llm_investment_executor_node(state: State):
         SystemMessage(content="You are a Stock Picker agent. "
                               "Use fetch_best_stock_tool to pick the best stock for my equity allocation. "
                               "Then ask the human if they want to buy it. "
-                              "After confirmation, call 'buy_stock_tool' to place the order."),
+                              "Do NOT place the order yourself; on human approval it is placed "
+                              "automatically with a quantity sized from the portfolio."),
         HumanMessage(content=f"My equity allocation is ₹{equity_amount}. Please pick the best stock.")
     ]
 
